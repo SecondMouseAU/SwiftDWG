@@ -9,13 +9,14 @@
 # `main`, and a workflow that GitHub skips for its path filter never reports its check, so a pull
 # request that changes only docs would wait for them for ever. The workflows therefore always run on
 # a pull request, and this script decides whether the real job is needed. The patterns it is given
-# are the ones that used to be the workflows' `paths:` filter.
+# are the workflow's own list of what it covers, which is also its `push` filter; a test compares
+# the two lists.
 #
-# It fails closed. `relevant=false` is written only after the whole file list has been read and none
-# of it matched, so a failed `gh api`, a missing token or any other error ends the script with a
-# non-zero status and no output. The `scope` job then fails, and the real job runs because its `if:`
-# treats a `scope` that did not succeed as "run". `Tests/SwiftDWGTests/PullRequestScopeTests.swift`
-# holds this.
+# It fails closed. `relevant=false` is written only after the whole file list has been read, a last
+# line without a newline included, and none of it matched, so a failed `gh api`, a missing token or
+# any other error ends the script with a non-zero status and no output. The `scope` job then fails,
+# and the real job runs because its `if:` treats a `scope` that did not succeed as "run".
+# `Tests/SwiftDWGTests/PullRequestScopeTests.swift` holds this.
 #
 # Needs in the environment on a pull request: GH_TOKEN, GITHUB_REPOSITORY, PR_NUMBER.
 
@@ -47,12 +48,14 @@ if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
   gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate \
     --jq '.[] | .filename, (.previous_filename // empty)' > "$files"
 
-  count="$(wc -l < "$files")"
-  count="${count//[[:space:]]/}"
+  # `grep -c ''` counts a last line without a newline, which `wc -l` does not. It exits 1 on an
+  # empty list, which is a count of 0.
+  count="$(grep -c '' "$files" || true)"
 
   touches() {
     local name pattern
-    while IFS= read -r name; do
+    # `|| [ -n "$name" ]` keeps a last line that has no newline: `read` fails on it.
+    while IFS= read -r name || [ -n "$name" ]; do
       [ -n "$name" ] || continue
       for pattern in "$@"; do
         # The pattern is meant to be a glob, so it is deliberately unquoted.

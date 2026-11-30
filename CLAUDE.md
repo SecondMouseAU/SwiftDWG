@@ -39,7 +39,8 @@ because the required checks would never report. The script writes `relevant=fals
 read the whole file list, so an error runs the real job instead of skipping it. `tests` covers
 `README.md` and `Scripts/check-reader-version.sh` because tests read them. If a test starts to read
 another file, or you add a path a workflow covers, add it to that workflow's `push` filter and to the
-patterns its `scope` job passes to `Scripts/pr-scope.sh`.
+patterns its `scope` job passes to `Scripts/pr-scope.sh`; `PullRequestScopeTests` fails if the two
+lists differ.
 
 ## Conventions
 

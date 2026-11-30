@@ -12,6 +12,7 @@ on:
     paths:
       - 'Sources/**'
       - 'Tests/**'
+      - 'Package.swift'
       - '.swift-format'
       - '.swiftlint.yml'
       - 'Scripts/comment-ratio-check.sh'
@@ -39,7 +40,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           Scripts/pr-scope.sh \
-            'Sources/*' 'Tests/*' '.swift-format' '.swiftlint.yml' \
+            'Sources/*' 'Tests/*' 'Package.swift' '.swift-format' '.swiftlint.yml' \
             'Scripts/comment-ratio-check.sh' '.github/workflows/code-style.yml' \
             'Scripts/pr-scope.sh'
 
