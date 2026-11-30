@@ -31,6 +31,13 @@ swift-format lint --strict --recursive Sources Tests
 swiftlint lint --strict
 ```
 
+`tests` and `code-style` are required checks on `main`. They run on every pull request, and a `scope`
+job in each workflow (`Scripts/pr-touches.sh`) skips the real job when the pull request changes
+nothing they cover, so a docs-only pull request passes without waiting. A GitHub `paths:` filter on
+the `pull_request` trigger would leave such a pull request blocked, because the required checks
+would never report. If you add a path a workflow covers, add it to that workflow's `push` filter and
+to the patterns its `scope` job passes to `Scripts/pr-touches.sh`.
+
 ## Conventions
 
 - Swift Testing (`@Suite` / `@Test` / `#expect`). Never `#expect(x != nil); #expect(x!.y)`: use

@@ -3,8 +3,17 @@ name: tests
 # `swift build` and `swift test` are separate steps so a compile failure and a test failure are
 # distinguishable at a glance. Blocking: a red here is meant to stop a merge.
 #
-# Same shape as the sibling packages (SwiftDXF, SwiftJWW). Tests that read third-party drawings are
-# gated on DWG_CORPUS and skip here; the drawings committed under Tests/ run.
+# Same shape as the sibling packages (SwiftDXF, SwiftJWW), but for how a pull request is scoped.
+# Tests that read third-party drawings are gated on DWG_CORPUS and skip here; the drawings committed
+# under Tests/ run.
+#
+# `tests` and `code-style` are required checks on `main`. A workflow that GitHub skips because of a
+# `paths:` filter never reports its check, so a pull request that changed only docs would stay
+# blocked. On a pull request this workflow therefore always runs, and the `scope` job decides whether
+# the real job is needed: when the pull request touches nothing under the patterns below, `tests` is
+# skipped by its own `if:`, and GitHub counts a job skipped that way as passed. If `scope` itself
+# fails, `tests` runs, so a broken scope check cannot let a change through unchecked. A push to
+# `main` keeps the `paths:` filter, since no check is required there.
 
 on:
   push:
@@ -13,16 +22,48 @@ on:
       - 'Tests/**'
       - 'Package.*'
       - '.github/workflows/tests.yml'
+      - 'Scripts/pr-touches.sh'
   pull_request:
-    paths:
-      - 'Sources/**'
-      - 'Tests/**'
-      - 'Package.*'
-      - '.github/workflows/tests.yml'
   workflow_dispatch:
 
 jobs:
+  scope:
+    name: scope (tests)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      relevant: ${{ steps.scope.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Does this pull request touch what the tests cover?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A renamed file is listed by its new name and its old one: moving a file out of
+          # Sources changes the build too.
+          if gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' \
+            | Scripts/pr-touches.sh \
+              'Sources/*' 'Tests/*' 'Package.*' \
+              '.github/workflows/tests.yml' 'Scripts/pr-touches.sh'; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            echo "No file under Sources, Tests or Package.*: the tests have nothing to check."
+          fi
+
   tests:
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.relevant == 'true') }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
