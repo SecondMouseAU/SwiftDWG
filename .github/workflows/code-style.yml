@@ -2,28 +2,51 @@ name: code-style
 
 # The ecosystem's code-style policy (okf/policies/code-style.md), as in SwiftDXF. swift-format and
 # SwiftLint are blocking; the comment-ratio check is report-only and always exits 0.
+#
+# `code-style` and `tests` are required checks on `main`, so on a pull request this workflow always
+# runs and the `scope` job decides whether the real job is needed, as in tests.yml (which says why).
+# A push keeps the `paths:` filter, on every branch, since no check is required on a push.
 
 on:
   push:
     paths:
       - 'Sources/**'
       - 'Tests/**'
+      - 'Package.swift'
       - '.swift-format'
       - '.swiftlint.yml'
       - 'Scripts/comment-ratio-check.sh'
       - '.github/workflows/code-style.yml'
+      - 'Scripts/pr-scope.sh'
   pull_request:
-    paths:
-      - 'Sources/**'
-      - 'Tests/**'
-      - '.swift-format'
-      - '.swiftlint.yml'
-      - 'Scripts/comment-ratio-check.sh'
-      - '.github/workflows/code-style.yml'
   workflow_dispatch:
 
 jobs:
+  scope:
+    name: scope (code-style)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      relevant: ${{ steps.scope.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Does this pull request touch what code-style covers?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          Scripts/pr-scope.sh \
+            'Sources/*' 'Tests/*' 'Package.swift' '.swift-format' '.swiftlint.yml' \
+            'Scripts/comment-ratio-check.sh' '.github/workflows/code-style.yml' \
+            'Scripts/pr-scope.sh'
+
   code-style:
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.relevant == 'true') }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

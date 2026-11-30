@@ -3,8 +3,23 @@ name: tests
 # `swift build` and `swift test` are separate steps so a compile failure and a test failure are
 # distinguishable at a glance. Blocking: a red here is meant to stop a merge.
 #
-# Same shape as the sibling packages (SwiftDXF, SwiftJWW). Tests that read third-party drawings are
-# gated on DWG_CORPUS and skip here; the drawings committed under Tests/ run.
+# Same shape as the sibling packages (SwiftDXF, SwiftJWW), but for how a pull request is scoped.
+# Tests that read third-party drawings are gated on DWG_CORPUS and skip here; the drawings committed
+# under Tests/ run.
+#
+# `tests` and `code-style` are required checks on `main`. A workflow that GitHub skips because of a
+# `paths:` filter never reports its check, so a pull request that changed only docs would stay
+# blocked. On a pull request this workflow therefore always runs, and the `scope` job decides whether
+# the real job is needed: when the pull request touches nothing under the patterns below, `tests` is
+# skipped by its own `if:`, and GitHub counts a job skipped that way as passed. If `scope` itself
+# fails, `tests` runs, so a broken scope check cannot let a change through unchecked
+# (`Scripts/pr-scope.sh` writes nothing unless it has read the whole file list, and
+# `Tests/SwiftDWGTests/PullRequestScopeTests.swift` holds that). A push keeps the `paths:` filter, on
+# every branch, since no check is required on a push.
+#
+# `README.md` and `Scripts/check-reader-version.sh` are patterns because tests read them
+# (`HeaderTextTests`, `ReaderVersionTests`); a file a test starts to read belongs in the `push`
+# filter and in the patterns of the `scope` step.
 
 on:
   push:
@@ -12,17 +27,39 @@ on:
       - 'Sources/**'
       - 'Tests/**'
       - 'Package.*'
+      - 'README.md'
+      - 'Scripts/check-reader-version.sh'
       - '.github/workflows/tests.yml'
+      - 'Scripts/pr-scope.sh'
   pull_request:
-    paths:
-      - 'Sources/**'
-      - 'Tests/**'
-      - 'Package.*'
-      - '.github/workflows/tests.yml'
   workflow_dispatch:
 
 jobs:
+  scope:
+    name: scope (tests)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      relevant: ${{ steps.scope.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Does this pull request touch what the tests cover?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          Scripts/pr-scope.sh \
+            'Sources/*' 'Tests/*' 'Package.*' 'README.md' \
+            'Scripts/check-reader-version.sh' \
+            '.github/workflows/tests.yml' 'Scripts/pr-scope.sh'
+
   tests:
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.relevant == 'true') }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
