@@ -12,8 +12,14 @@ name: tests
 # blocked. On a pull request this workflow therefore always runs, and the `scope` job decides whether
 # the real job is needed: when the pull request touches nothing under the patterns below, `tests` is
 # skipped by its own `if:`, and GitHub counts a job skipped that way as passed. If `scope` itself
-# fails, `tests` runs, so a broken scope check cannot let a change through unchecked. A push to
-# `main` keeps the `paths:` filter, since no check is required there.
+# fails, `tests` runs, so a broken scope check cannot let a change through unchecked
+# (`Scripts/pr-scope.sh` writes nothing unless it has read the whole file list, and
+# `Tests/SwiftDWGTests/PullRequestScopeTests.swift` holds that). A push keeps the `paths:` filter, on
+# every branch, since no check is required on a push.
+#
+# `README.md` and `Scripts/check-reader-version.sh` are patterns because tests read them
+# (`HeaderTextTests`, `ReaderVersionTests`); a file a test starts to read belongs in the `push`
+# filter and in the patterns of the `scope` step.
 
 on:
   push:
@@ -21,8 +27,10 @@ on:
       - 'Sources/**'
       - 'Tests/**'
       - 'Package.*'
+      - 'README.md'
+      - 'Scripts/check-reader-version.sh'
       - '.github/workflows/tests.yml'
-      - 'Scripts/pr-touches.sh'
+      - 'Scripts/pr-scope.sh'
   pull_request:
   workflow_dispatch:
 
@@ -44,22 +52,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
-            echo "relevant=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A renamed file is listed by its new name and its old one: moving a file out of
-          # Sources changes the build too.
-          if gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate \
-            --jq '.[] | .filename, (.previous_filename // empty)' \
-            | Scripts/pr-touches.sh \
-              'Sources/*' 'Tests/*' 'Package.*' \
-              '.github/workflows/tests.yml' 'Scripts/pr-touches.sh'; then
-            echo "relevant=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "relevant=false" >> "$GITHUB_OUTPUT"
-            echo "No file under Sources, Tests or Package.*: the tests have nothing to check."
-          fi
+          Scripts/pr-scope.sh \
+            'Sources/*' 'Tests/*' 'Package.*' 'README.md' \
+            'Scripts/check-reader-version.sh' \
+            '.github/workflows/tests.yml' 'Scripts/pr-scope.sh'
 
   tests:
     needs: scope

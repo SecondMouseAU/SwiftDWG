@@ -32,11 +32,14 @@ swiftlint lint --strict
 ```
 
 `tests` and `code-style` are required checks on `main`. They run on every pull request, and a `scope`
-job in each workflow (`Scripts/pr-touches.sh`) skips the real job when the pull request changes
-nothing they cover, so a docs-only pull request passes without waiting. A GitHub `paths:` filter on
-the `pull_request` trigger would leave such a pull request blocked, because the required checks
-would never report. If you add a path a workflow covers, add it to that workflow's `push` filter and
-to the patterns its `scope` job passes to `Scripts/pr-touches.sh`.
+job in each workflow (`Scripts/pr-scope.sh`) skips the real job when the pull request changes
+nothing it covers, so a pull request that changes only `okf/` or other docs passes without waiting.
+A GitHub `paths:` filter on the `pull_request` trigger would leave such a pull request blocked,
+because the required checks would never report. The script writes `relevant=false` only after it has
+read the whole file list, so an error runs the real job instead of skipping it. `tests` covers
+`README.md` and `Scripts/check-reader-version.sh` because tests read them. If a test starts to read
+another file, or you add a path a workflow covers, add it to that workflow's `push` filter and to the
+patterns its `scope` job passes to `Scripts/pr-scope.sh`.
 
 ## Conventions
 

@@ -5,7 +5,7 @@ name: code-style
 #
 # `code-style` and `tests` are required checks on `main`, so on a pull request this workflow always
 # runs and the `scope` job decides whether the real job is needed, as in tests.yml (which says why).
-# A push to `main` keeps the `paths:` filter, since no check is required there.
+# A push keeps the `paths:` filter, on every branch, since no check is required on a push.
 
 on:
   push:
@@ -16,7 +16,7 @@ on:
       - '.swiftlint.yml'
       - 'Scripts/comment-ratio-check.sh'
       - '.github/workflows/code-style.yml'
-      - 'Scripts/pr-touches.sh'
+      - 'Scripts/pr-scope.sh'
   pull_request:
   workflow_dispatch:
 
@@ -38,22 +38,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
-            echo "relevant=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A renamed file is listed by its new name and its old one.
-          if gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate \
-            --jq '.[] | .filename, (.previous_filename // empty)' \
-            | Scripts/pr-touches.sh \
-              'Sources/*' 'Tests/*' '.swift-format' '.swiftlint.yml' \
-              'Scripts/comment-ratio-check.sh' '.github/workflows/code-style.yml' \
-              'Scripts/pr-touches.sh'; then
-            echo "relevant=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "relevant=false" >> "$GITHUB_OUTPUT"
-            echo "No Swift source, test or style config changed: code-style has nothing to check."
-          fi
+          Scripts/pr-scope.sh \
+            'Sources/*' 'Tests/*' '.swift-format' '.swiftlint.yml' \
+            'Scripts/comment-ratio-check.sh' '.github/workflows/code-style.yml' \
+            'Scripts/pr-scope.sh'
 
   code-style:
     needs: scope
