@@ -40,3 +40,5 @@ is checked against.
 - [Code structure](policies/code-structure.md)
 - [Issue labels and project-board tracking](policies/issue-tracking.md)
 - [Code style](policies/code-style.md)
+
+Throwaway: proves a docs-only pull request passes the required checks. Closed unmerged.
