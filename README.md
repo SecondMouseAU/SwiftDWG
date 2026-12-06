@@ -28,8 +28,8 @@ removed or changed in signature; the additions are the first item.
   type SwiftDXF does not model now also meets `NOT_DECODED_` keys (the `UNREADABLE_` keys were
   already there). The same rename is in `drawing.paperSpace`, which SwiftDXF fills by the type of
   each paper-space record: a viewport in paper space is in `paperSpace` as
-  `"NOT_DECODED_VIEWPORT"` now, and also in `skipped`, unless `skipPaperSpace` is set, which leaves
-  it in `paperSpace` only. Test a key with `DWG.SkippedKind(typeName:)` (see [Use](#use)), or with
+  `"NOT_DECODED_VIEWPORT"` now, and also in `skipped`, unless SwiftDXF's `ReadOptions.skipPaperSpace`
+  is set (a SwiftDXF option, not one of `DWG.read`'s), which leaves it in `paperSpace` only. Test a key with `DWG.SkippedKind(typeName:)` (see [Use](#use)), or with
   `DWG.notDecodedPrefix`. A key with neither prefix is a record the reader wrote as itself and
   SwiftDXF does not model.
 - **The marker carries the entity's layer.** A not-decoded or unreadable entity is counted in
