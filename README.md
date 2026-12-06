@@ -12,20 +12,25 @@ dependency, so it builds wherever Swift does.
 
 ## Changed from 0.2.0
 
-What a consumer of 0.2.0 sees differently in a drawing read from a DWG. Nothing public was removed
-or changed in signature; the additions are the first item.
+What a consumer of 0.2.0 sees differently in a drawing read from a DWG, and in the DXF text it is
+read from (`DWG.dxfText`, which carries every change below that is in the text). Nothing public was
+removed or changed in signature; the additions are the first item.
 
-- **New public API:** `DWG.readerVersion`, `DWG.SkippedKind` (with its `Table`, `typeName` and
-  `isUnreadable`), `DWG.notDecodedPrefix`, `DWG.unreadablePrefix` and `DWG.unreadableTableTypes`.
-  A package resolved at 0.2.0 has none of them.
+- **New public API:** `DWG.readerVersion`; `DWG.SkippedKind`, with its cases `.notDecoded(type:)`,
+  `.unreadable(type:)`, `.unreadableObject` and `.unreadableTableRecord(_:)`, `init?(typeName:)`,
+  `typeName`, `isUnreadable` and `Table`; and `DWG.notDecodedPrefix`, `DWG.unreadablePrefix` and
+  `DWG.unreadableTableTypes`. A package resolved at 0.2.0 has none of them.
 - **The keys of `skipped` and `skippedByLayer` for an entity the reader does not decode are
   renamed, and code that matched the old names has to change.** 0.2.0 counted such an entity under
   its own type name (`VIEWPORT`, `IMAGE`, `3DSOLID`, `MLINE`, `POLYFACE_MESH`, `POLYGON_MESH`);
   0.3.0 counts it under `NOT_DECODED_` and that name (`NOT_DECODED_VIEWPORT`). So
   `drawing.skipped["VIEWPORT"]` is `nil` now, and a loop that took every key of `skipped` for a
-  type SwiftDXF does not model now meets keys of two other kinds. Test a key with
-  `DWG.SkippedKind(typeName:)` (see [Use](#use)), or with `DWG.notDecodedPrefix`.
-  A key with neither prefix is a record the reader wrote as itself and SwiftDXF does not model.
+  type SwiftDXF does not model now also meets `NOT_DECODED_` keys (the `UNREADABLE_` keys were
+  already there). The same rename is in `drawing.paperSpace`, which SwiftDXF fills by the type of
+  each paper-space record: a viewport in paper space is `paperSpace["NOT_DECODED_VIEWPORT"]` now,
+  and with `skipPaperSpace` set it is counted there and not in `skipped`. Test a key with `DWG.SkippedKind(typeName:)` (see [Use](#use)), or with
+  `DWG.notDecodedPrefix`. A key with neither prefix is a record the reader wrote as itself and
+  SwiftDXF does not model.
 - **The marker carries the entity's layer.** A not-decoded or unreadable entity is counted in
   `skippedByLayer` on the layer it is on, as AutoCAD's DXF of the drawing does. 0.2.0 wrote no
   layer, so every one was counted on layer `0`, and still is when the layer cannot be read.
@@ -42,8 +47,11 @@ or changed in signature; the additions are the first item.
   an R2000 drawing, up to 248 for R2013 and R2018 (see [the header](#the-header-in-dxftext)), where
   0.2.0 wrote at most eight (`$ACADVER`, `$INSUNITS`, `$EXTMIN`, `$EXTMAX`, `$DIMDEC`, `$DIMZIN`,
   `$DIMLFAC`, `$DIMPOST`). So `DWG.read` gives SwiftDXF's `headerVariables`, and sets
-  `codePage`, `measurement`, `currentDimensionStyleName`, `dimensionScale`, `linearUnitFormat` and
-  `linearUnitPrecision`, which were empty before (SwiftDXF 0.6.0 or later has these properties).
+  `codePage` (`ANSI_1252` for the sample drawings, where it was `nil`), `measurement`,
+  `currentDimensionStyleName`, `dimensionScale`, `linearUnitFormat`, `linearUnitPrecision` and the
+  `angleUnitCode` and `angleDecimalPlaces` of `dimensionDefaults`, which were empty before
+  (SwiftDXF 0.6.0 or later has these properties). With a code page set, SwiftDXF reads the `%%nnn`
+  codes of text through it.
 
 ## Why
 
@@ -198,9 +206,10 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
 
 The HEADER section of `DWG.dxfText` has the system variables a DWG stores, with the group codes
 and in the order of AutoCAD's own DXF. For the sample drawing that is 196 variables as R2000, 207 as
-R2004, 246 as R2007, 247 as R2010 and 248 as R2013 or R2018 (`HeaderTextTests` pins each); 0.2.0
-wrote at most eight. The two committed R2018 fixtures have 246, as their `$INTERFEREOBJVS` and
-`$INTERFEREVPVS` are null handles, which are not written (see below). A variable that only some
+R2004, 246 as R2007, 247 as R2010 and 248 as R2013 or R2018 (`HeaderTextTests` pins each, when
+`DWG_CORPUS` points at the samples); 0.2.0 wrote at most eight. The two committed R2018 fixtures
+(`empty.dwg` and `BLOCKPOINTPARAMETER.dwg`) have 246: their `$INTERFEREOBJVS` and `$INTERFEREVPVS`
+are null handles, which are not written (see the end of this section). A variable that only some
 releases store is written for those releases only. A variable DXF writes as the name of an object
 (`$CLAYER`, `$TEXTSTYLE`, `$CELTYPE`, `$DIMSTYLE`, `$CMLSTYLE`, `$DIMTXSTY`, `$DIMBLK` and the
 others of the dimension style, the user coordinate systems) is written with the name of the object
@@ -265,9 +274,11 @@ In AutoCAD's DXF and not in the DWG's header section, so not written:
 | `$REALWORLDSCALE` | the DWG has an unexplained bit where it sits, 1 in every sample, so the bit cannot be told from a constant |
 
 AutoCAD's DXF names its default visual styles in `$INTERFEREOBJVS` and `$INTERFEREVPVS` where a
-DWG's header has null handles (the georeferenced drawing). SwiftDWG writes the variable only when
-the handle is set. The handles that are not variables (the table control objects, the dictionaries
-and the built-in line types) belong to the TABLES and OBJECTS sections and are not in the header.
+DWG's header has null handles (the georeferenced drawing, and the committed
+`BLOCKPOINTPARAMETER.dwg`, which `HeaderTextTests` compares with its DXF). SwiftDWG writes the
+variable only when the handle is set. The handles that are not variables (the table control
+objects, the dictionaries and the built-in line types) belong to the TABLES and OBJECTS sections
+and are not in the header.
 
 What is not checked: a user coordinate system that is named (no sample has one, so `$UCSNAME` and
 the like are empty in every comparison), a drawing whose `$CEPSNTYPE` is 3 (its `$CPSNID` is not
