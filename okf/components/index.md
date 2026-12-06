@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/SwiftDWG
 tags: [index]
 description: Public modules and API surfaces exposed by SwiftDWG.
-timestamp: 2026-11-22
+timestamp: 2026-12-06
 ---
 
 # Components
@@ -21,7 +21,7 @@ timestamp: 2026-11-22
   release tag and fails if the two differ. `ReaderVersionTests` pins the format, runs the script,
   and checks that the constant is never older than the latest tag in the checkout. It may be newer,
   so the pull request that bumps it stays green. The 0.2.0 tag is from before the constant, so a
-  package resolved at 0.2.0 does not have it; the next release is the first that does.
+  package resolved at 0.2.0 does not have it; 0.3.0 is the first release that does.
 - **Bit reader** (`Internal/BitReader.swift`): the bit-coded values a DWG is made of, at any bit
   position (`BB`, `BS`, `BL`, `BLL`, `BD`, `DD`, `MC`, `MS`, handles, text), with a version-aware
   extrusion, thickness and text. Every read that runs past the end throws, never traps.
@@ -159,7 +159,15 @@ timestamp: 2026-11-22
     `UNREADABLE_<table>` for a lost table record (`DWG.unreadableTableTypes`: `LAYER`, `LTYPE`,
     `STYLE`, `DIMSTYLE`, `BLOCK_RECORD`). The emitter writes every marker through
     `DXFEmitter.writeSkipped`, which takes a `DWG.SkippedKind`, and a consumer classifies a key of
-    `DXF.Drawing.skipped` with `DWG.SkippedKind(typeName:)`, so the two cannot drift. A marker is
+    `DXF.Drawing.skipped` with `DWG.SkippedKind(typeName:)`, so the two cannot drift. The public
+    surface of `SkippedKind` is its four cases, `Table` (the five table names, as raw values),
+    `typeName` (the key a kind is counted under), `init?(typeName:)` and `isUnreadable` (`false` for
+    `.notDecoded` only). All of it, and the three statics, is new in 0.3.0. In 0.2.0 an entity the
+    reader does not decode was counted under its own type name (`VIEWPORT`), with no layer, so
+    0.3.0 changes the keys a consumer sees: a lookup of `"VIEWPORT"` finds nothing and the key is
+    `NOT_DECODED_VIEWPORT`, on the entity's layer. 0.2.0 also left a proxy entity and an object of
+    no entity type in a block's list of entities out without a count; they are now
+    `NOT_DECODED_ACAD_PROXY_ENTITY` and `UNREADABLE_OBJECT`. A marker is
     never named as a type SwiftDXF models: an empty `TOLERANCE` or `WIPEOUT` record is read by
     SwiftDXF as an entity with nothing in it, so what is not decoded gets its own name. Which
     types are not decoded is `ObjectType.typeName(_:classes:)` (`Internal/ObjectType+Names.swift`):
@@ -196,7 +204,11 @@ timestamp: 2026-11-22
   variables decoded and not written, and the ones AutoCAD's DXF has that the DWG header does not,
   are listed with their reasons in the README and in `HeaderTextTests`, which compares the text
   with AutoCAD's DXF of 17 drawings by name, group codes, order and value, and fails if a decoded
-  variable is neither written nor listed.
+  variable is neither written nor listed. The text has 196 variables for the sample drawing as
+  R2000, 207 as R2004, 246 as R2007, 247 as R2010 and 248 as R2013 or R2018 (`HeaderTextTests`
+  pins them); 0.2.0 wrote at most eight, so from 0.3.0 `DWG.read` also sets SwiftDXF's
+  `headerVariables`, `codePage`, `measurement`, `currentDimensionStyleName`, `dimensionScale`,
+  `linearUnitFormat` and `linearUnitPrecision`, which were empty.
 - **Colour and extended data** (`Internal/ColorIndex.swift`, `Internal/ExtendedData.swift`): the
   AutoCAD palette, used for the nearest index of a layer's true colour, and the decoder for the
   extended data an entity carries, which holds a dimension's style overrides.
