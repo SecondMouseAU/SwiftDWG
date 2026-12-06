@@ -37,8 +37,9 @@ removed or changed in signature; the additions are the first item.
   layer, so every one was counted on layer `0`, and still is when the layer cannot be read.
 - **More is counted.** A proxy entity (`NOT_DECODED_ACAD_PROXY_ENTITY`), and an object in a
   block's list of entities that is of no entity type (`UNREADABLE_OBJECT`), were left out without a
-  count in 0.2.0. So were an attribute or an attribute definition that cannot be read
-  (`UNREADABLE_ATTRIB`, `UNREADABLE_ATTDEF`), which 0.2.0 did not read at all.
+  count in 0.2.0. So was an attribute that cannot be read (`UNREADABLE_ATTRIB`), which 0.2.0 did
+  not read at all. A definition that cannot be read is `UNREADABLE_ATTDEF` now, where 0.2.0 wrote
+  every definition as an empty `ATTDEF` record.
 - **Attributes, tolerances and wipeouts are decoded.** With SwiftDXF 0.6.0 or later, an `INSERT`'s
   `ATTRIB` records are in its `BlockReference.attributes`, a block's `ATTDEF` records in
   `Block.attributeDefinitions`, and `TOLERANCE` and `WIPEOUT` are entities. 0.2.0 wrote no
@@ -50,11 +51,11 @@ removed or changed in signature; the additions are the first item.
   writes every system variable the DWG stores that AutoCAD's DXF has, in AutoCAD's order: 196 for
   an R2000 drawing, up to 248 for R2013 and R2018 (see [the header](#the-header-in-dxftext)), where
   0.2.0 wrote at most eight (`$ACADVER`, `$INSUNITS`, `$EXTMIN`, `$EXTMAX`, `$DIMDEC`, `$DIMZIN`,
-  `$DIMLFAC`, `$DIMPOST`). So `DWG.read` gives SwiftDXF's `headerVariables`, and sets
-  `codePage` (`ANSI_1252` for the sample drawings, where it was `nil`), `measurement`,
-  `currentDimensionStyleName`, `dimensionScale`, `linearUnitFormat`, `linearUnitPrecision` and the
-  `angleUnitCode` and `angleDecimalPlaces` of `dimensionDefaults`, which were empty before
-  (SwiftDXF 0.6.0 or later has these properties). With a code page set, SwiftDXF reads the `%%nnn`
+  `$DIMLFAC`, `$DIMPOST`). So `DWG.read` gives SwiftDXF's `headerVariables` all of them, and sets
+  `codePage` (`ANSI_1252` for the sample drawings), `measurement`, `currentDimensionStyleName`,
+  `dimensionScale`, `linearUnitFormat` and `linearUnitPrecision`, which were `nil` before (SwiftDXF
+  0.6.0 or later has these properties), and, with SwiftDXF 0.7.0 or later, the `angleUnitCode` and
+  `angleDecimalPlaces` of `dimensionDefaults`. With a code page set, SwiftDXF reads the `%%nnn`
   codes of text through it.
 
 ## Why
@@ -213,11 +214,11 @@ and in the order of AutoCAD's own DXF. For the sample drawing that is 196 variab
 R2004, 246 as R2007, 247 as R2010 and 248 as R2013 or R2018 (`HeaderTextTests` pins each, when
 `DWG_CORPUS` points at the samples); 0.2.0 wrote at most eight. A drawing can have fewer than its
 release's count: a variable that is a null handle is not written (see the end of this section). A
-variable that only some releases store is written for those releases only. A variable DXF writes as the name of an object
-(`$CLAYER`, `$TEXTSTYLE`, `$CELTYPE`, `$DIMSTYLE`, `$CMLSTYLE`, `$DIMTXSTY`, `$DIMBLK` and the
-others of the dimension style, the user coordinate systems) is written with the name of the object
-the file's handle points at. `DWG.read` therefore gives SwiftDXF the drawing's current dimension
-style and text style, `$DIMSCALE`, `$LUNITS`, `$LUPREC` and the rest.
+variable that only some releases store is written for those releases only. A variable DXF writes as
+the name of an object (`$CLAYER`, `$TEXTSTYLE`, `$CELTYPE`, `$DIMSTYLE`, `$CMLSTYLE`, `$DIMTXSTY`,
+`$DIMBLK` and the others of the dimension style, the user coordinate systems) is written with the
+name of the object the file's handle points at. `DWG.read` therefore gives SwiftDXF the drawing's
+current dimension style and text style, `$DIMSCALE`, `$LUNITS`, `$LUPREC` and the rest.
 
 `$DWGCODEPAGE` comes from the file header, and is named for the Windows pages 1250 to 1254 only
 (`ANSI_1252` in every sample).

@@ -166,9 +166,9 @@ timestamp: 2026-12-06
     reader does not decode was counted under its own type name (`VIEWPORT`), with no layer, so
     0.3.0 changes the keys a consumer sees: a lookup of `"VIEWPORT"` finds nothing and the key is
     `NOT_DECODED_VIEWPORT`, on the entity's layer, in `skipped`, `skippedByLayer` and, for an entity
-    in paper space, `paperSpace` (SwiftDXF tallies it there by the record's type). 0.2.0 also left a proxy entity and an object of
-    no entity type in a block's list of entities out without a count; they are now
-    `NOT_DECODED_ACAD_PROXY_ENTITY` and `UNREADABLE_OBJECT`. A marker is
+    in paper space, `paperSpace` (SwiftDXF tallies it there by the record's type). 0.2.0 also left
+    a proxy entity and an object of no entity type in a block's list of entities out without a
+    count; they are now `NOT_DECODED_ACAD_PROXY_ENTITY` and `UNREADABLE_OBJECT`. A marker is
     never named as a type SwiftDXF models: an empty `TOLERANCE` or `WIPEOUT` record is read by
     SwiftDXF as an entity with nothing in it, so what is not decoded gets its own name. Which
     types are not decoded is `ObjectType.typeName(_:classes:)` (`Internal/ObjectType+Names.swift`):
@@ -209,8 +209,9 @@ timestamp: 2026-12-06
   R2000, 207 as R2004, 246 as R2007, 247 as R2010 and 248 as R2013 or R2018 (`HeaderTextTests`
   pins them); 0.2.0 wrote at most eight, so from 0.3.0 `DWG.read` also sets SwiftDXF's
   `headerVariables`, `codePage`, `measurement`, `currentDimensionStyleName`, `dimensionScale`,
-  `linearUnitFormat` and `linearUnitPrecision`, and the angle units of `dimensionDefaults`, which
-  were empty; the file's code page is named, so SwiftDXF reads `%%nnn` through it.
+  `linearUnitFormat` and `linearUnitPrecision` (SwiftDXF 0.6.0 or later), and the angle units of
+  `dimensionDefaults` (SwiftDXF 0.7.0 or later), which were empty; the file's code page is named,
+  so SwiftDXF reads `%%nnn` through it.
 - **Colour and extended data** (`Internal/ColorIndex.swift`, `Internal/ExtendedData.swift`): the
   AutoCAD palette, used for the nearest index of a layer's true colour, and the decoder for the
   extended data an entity carries, which holds a dimension's style overrides.
