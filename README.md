@@ -5,9 +5,58 @@ model as [SwiftDXF](https://github.com/SecondMouseAU/SwiftDXF): entities with la
 identity for each (its handle), blocks and tables. No binary, no subprocess, no C or Rust
 dependency, so it builds wherever Swift does.
 
-> **Status: 0.2.0.** `DWG.read` returns the drawing for R14 to R2018 files and matches AutoCAD's
+> **Status: 0.3.0.** `DWG.read` returns the drawing for R14 to R2018 files and matches AutoCAD's
 > own DXF export of the same drawings on every release that has one to compare (R14 does not, see
 > the [status](#status) table). The [limits](#limits) below are real. Try it on your own files before relying on it.
+> A consumer of 0.2.0 has changes to handle: see [Changed from 0.2.0](#changed-from-020).
+
+## Changed from 0.2.0
+
+What a consumer of 0.2.0 sees differently in a drawing read from a DWG, and in the DXF text it is
+read from (`DWG.dxfText`, which carries every change below that is in the text). Nothing public was
+removed or changed in signature; the additions are the first item.
+
+- **New public API:** `DWG.readerVersion`; `DWG.SkippedKind`, with its cases `.notDecoded(type:)`,
+  `.unreadable(type:)`, `.unreadableObject` and `.unreadableTableRecord(_:)`, `init?(typeName:)`,
+  `typeName`, `isUnreadable` and `Table`; and `DWG.notDecodedPrefix`, `DWG.unreadablePrefix` and
+  `DWG.unreadableTableTypes`. A package resolved at 0.2.0 has none of them.
+- **The keys of `skipped` and `skippedByLayer` for an entity the reader does not decode are
+  renamed, and code that matched the old names has to change.** 0.2.0 counted such an entity under
+  its own type name (`VIEWPORT`, `IMAGE`, `3DSOLID`, `MLINE`, `POLYFACE_MESH`, `POLYGON_MESH`);
+  0.3.0 counts it under `NOT_DECODED_` and that name (`NOT_DECODED_VIEWPORT`). So
+  `drawing.skipped["VIEWPORT"]` is `nil` now, and a loop that took every key of `skipped` for a
+  type SwiftDXF does not model now also meets `NOT_DECODED_` keys (the `UNREADABLE_` keys were
+  already there). The same rename is in `drawing.paperSpace`, which SwiftDXF fills by the type of
+  each paper-space record: a viewport in paper space is in `paperSpace` as
+  `"NOT_DECODED_VIEWPORT"` now, and also in `skipped`, unless SwiftDXF's `ReadOptions.skipPaperSpace`
+  is set (a SwiftDXF option, not one of `DWG.read`'s), which leaves it in `paperSpace` only. Test a key with `DWG.SkippedKind(typeName:)` (see [Use](#use)), or with
+  `DWG.notDecodedPrefix`. A key with neither prefix is a record the reader wrote as itself and
+  SwiftDXF does not model.
+- **The marker carries the entity's layer.** A not-decoded or unreadable entity is counted in
+  `skippedByLayer` on the layer it is on, as AutoCAD's DXF of the drawing does. 0.2.0 wrote no
+  layer, so every one was counted on layer `0`, and still is when the layer cannot be read.
+- **More is counted.** A proxy entity (`NOT_DECODED_ACAD_PROXY_ENTITY`), and an object in a
+  block's list of entities that is of no entity type (`UNREADABLE_OBJECT`), were left out without a
+  count in 0.2.0. So was an attribute that cannot be read (`UNREADABLE_ATTRIB`), which 0.2.0 did
+  not read at all. A definition that cannot be read is `UNREADABLE_ATTDEF` now, where 0.2.0 wrote
+  every definition as an empty `ATTDEF` record.
+- **Attributes, tolerances and wipeouts are decoded.** With SwiftDXF 0.6.0 or later, an `INSERT`'s
+  `ATTRIB` records are in its `BlockReference.attributes`, a block's `ATTDEF` records in
+  `Block.attributeDefinitions`, and `TOLERANCE` and `WIPEOUT` are entities. 0.2.0 wrote no
+  `ATTRIB` at all, and wrote an `ATTDEF`, a `TOLERANCE` and a `WIPEOUT` as a record of their own
+  type with nothing in it. With a SwiftDXF before 0.6.0, SwiftDXF's own notes have them tallied in
+  `skipped` instead, so `ATTRIB`, which 0.2.0 never wrote, is a new key there. See
+  [Limits](#limits).
+- **The DXF text has the header, and the drawing's header properties are set.** `DWG.dxfText`
+  writes every system variable the DWG stores that AutoCAD's DXF has, in AutoCAD's order: 196 for
+  an R2000 drawing, up to 248 for R2013 and R2018 (see [the header](#the-header-in-dxftext)), where
+  0.2.0 wrote at most eight (`$ACADVER`, `$INSUNITS`, `$EXTMIN`, `$EXTMAX`, `$DIMDEC`, `$DIMZIN`,
+  `$DIMLFAC`, `$DIMPOST`). So `DWG.read` gives SwiftDXF's `headerVariables` all of them, and sets
+  `codePage` (`ANSI_1252` for the sample drawings), `measurement`, `currentDimensionStyleName`,
+  `dimensionScale`, `linearUnitFormat` and `linearUnitPrecision`, which were `nil` before (SwiftDXF
+  0.6.0 or later has these properties), and, with SwiftDXF 0.7.0 or later, the `angleUnitCode` and
+  `angleDecimalPlaces` of `dimensionDefaults`. With a code page set, SwiftDXF reads the `%%nnn`
+  codes of text through it.
 
 ## Why
 
@@ -20,7 +69,7 @@ gap, with the same shape: one import, one model.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/SecondMouseAU/SwiftDWG.git", from: "0.2.0")
+    .package(url: "https://github.com/SecondMouseAU/SwiftDWG.git", from: "0.3.0")
 ],
 targets: [
     .target(name: "YourTarget", dependencies: [.product(name: "SwiftDWG", package: "SwiftDWG")])
@@ -45,7 +94,7 @@ drawing.layers, drawing.lineTypes, drawing.blocks, drawing.dimensionStyles
 let flat = try DWG.read(contentsOf: url, options: .init(expandBlocks: true))
 
 DWG.version(of: data)                            // .ac1032, the release it was saved as
-DWG.readerVersion                                // "0.2.0", the release of SwiftDWG that read it
+DWG.readerVersion                                // "0.3.0", the release of SwiftDWG that read it
 let dxf = try DWG.dxfText(data: data)            // the DXF text the drawing is read from
 
 // What the reader left out is in drawing.skipped and drawing.skippedByLayer, under names that say
@@ -103,14 +152,16 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
   `skipped`. Extended data is written as for any entity; the owner (group 330), the subclass
   markers (group 100) and the extension dictionary (group 102) are not written, as for the other
   entities.
-- **Not decoded:** polyface and polygon meshes, as well as every
-  other entity of a type the reader does not decode, such as a `VIEWPORT`, an `IMAGE`, a `3DSOLID`,
-  an `MLINE`, a `MESH`, a `MULTILEADER` or a proxy entity (`ACAD_PROXY_ENTITY`). Each is counted, and none is written as a record of its
-  own type, which SwiftDXF would read as an entity with nothing in it where it models the type.
-  It is written as a marker named `NOT_DECODED_<type>` (`DWG.notDecodedPrefix`), so `skipped` has
-  `NOT_DECODED_VIEWPORT` where a DXF read has `VIEWPORT`. That keeps three things apart: a type the
-  DWG reader does not decode (`NOT_DECODED_`), a type the drawing model does not model (the plain
-  name, as for a DXF, for what the reader writes as itself), and a damaged file (`UNREADABLE_`).
+- **Not decoded:** polyface and polygon meshes, as well as every other entity of a type the reader
+  does not decode, such as a `VIEWPORT`, an `IMAGE`, a `3DSOLID`, an `MLINE`, a `MESH`, a
+  `MULTILEADER` or a proxy entity (`ACAD_PROXY_ENTITY`). Each is counted, and none is written as a
+  record of its own type, which SwiftDXF would read as an entity with nothing in it where it models
+  the type. It is written as a marker named `NOT_DECODED_<type>` (`DWG.notDecodedPrefix`), so
+  `skipped` has `NOT_DECODED_VIEWPORT` where a DXF read has `VIEWPORT`. 0.2.0 had `VIEWPORT` here
+  too, so a lookup of `"VIEWPORT"` that worked on 0.2.0 finds nothing (see
+  [Changed from 0.2.0](#changed-from-020)). That keeps three things apart: a type the DWG reader
+  does not decode (`NOT_DECODED_`), a type the drawing model does not model (the plain name, as for
+  a DXF, for what the reader writes as itself), and a damaged file (`UNREADABLE_`).
   The marker carries the entity's layer, so `skippedByLayer` counts it under the layer it is on, as
   AutoCAD's DXF of the drawing does for the same entity. It has none, and is counted on layer `0`,
   when the file's layer handle for it cannot be read, or the layer is lost.
@@ -122,18 +173,21 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
 - **An entity that cannot be read** is left out, and counted among the skipped types as
   `UNREADABLE_<type>` (`DWG.unreadablePrefix`): in `skipped`, or in the block's `skippedByLayer` for
   an entity in a block, on its layer when that was read before the entity failed. One whose object
-  cannot be opened, or that the file does not hold, has no type to name and is counted as
-  `UNREADABLE_OBJECT`, with no layer. A 2D or 3D polyline with a vertex that cannot be read is
-  counted whole as `UNREADABLE_POLYLINE`, since one a point short is a different shape. So is a
-  layer, line type, text style, dimension style or block record, as `UNREADABLE_LAYER`,
-  `UNREADABLE_LTYPE`, `UNREADABLE_STYLE`, `UNREADABLE_DIMSTYLE` or `UNREADABLE_BLOCK_RECORD`
-  (`DWG.unreadableTableTypes`); entities on a lost layer read as layer `0`. A control object of one
-  of those tables that cannot be read stops the read with a `DWG.Error`, as every record of its
-  table is reached through it.
+  cannot be opened, that the file does not hold, or that is of a type that is no entity, has no
+  type to name and is counted as `UNREADABLE_OBJECT`, with no layer. A 2D or 3D polyline with a
+  vertex that cannot be read is counted whole as `UNREADABLE_POLYLINE`, since one a point short is
+  a different shape. So is a layer, line type, text style, dimension style or block record, as
+  `UNREADABLE_LAYER`, `UNREADABLE_LTYPE`, `UNREADABLE_STYLE`, `UNREADABLE_DIMSTYLE` or
+  `UNREADABLE_BLOCK_RECORD` (`DWG.unreadableTableTypes`); entities on a lost layer read as layer
+  `0`. A control object of one of those tables that cannot be read stops the read with a
+  `DWG.Error`, as every record of its table is reached through it.
 - **Naming what was left out.** The two prefixes, the table names and the names built from them are
   exported as `DWG.SkippedKind`: `DWG.SkippedKind(typeName:)` classifies a key of `skipped` as
   `.notDecoded`, `.unreadable`, `.unreadableObject` or `.unreadableTableRecord`, or `nil` for any
-  other. The reader writes its markers through the same type, so the two cannot differ.
+  other. `typeName` is the key a kind is counted under, `isUnreadable` is `false` for `.notDecoded`
+  and `true` for the others, and `.unreadableTableRecord` carries a `DWG.SkippedKind.Table`
+  (`LAYER`, `LTYPE`, `STYLE`, `DIMSTYLE` or `BLOCK_RECORD`). The reader writes its markers through
+  the same type, so the two cannot differ.
 - **A corrupt file** ends in a `DWG.Error`, or in a drawing that counts what it lost; it is not
   meant to stop the process with a trap or to never return, and memory is bounded by the sizes the
   file declares. That is checked by inverting single bytes: in the committed drawings, every byte
@@ -156,13 +210,15 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
 ## The header in `dxfText`
 
 The HEADER section of `DWG.dxfText` has the system variables a DWG stores, with the group codes
-and in the order of AutoCAD's own DXF: 196 variables for an R2000 drawing and 248 for an R2018 one.
-A variable that only some releases store is written for those releases only. A variable DXF writes
-as the name of an object (`$CLAYER`, `$TEXTSTYLE`, `$CELTYPE`, `$DIMSTYLE`, `$CMLSTYLE`,
-`$DIMTXSTY`, `$DIMBLK` and the others of the dimension style, the user coordinate systems) is
-written with the name of the object the file's handle points at. `DWG.read` therefore gives
-SwiftDXF the drawing's current dimension style and text style, `$DIMSCALE`, `$LUNITS`, `$LUPREC`
-and the rest.
+and in the order of AutoCAD's own DXF. For the sample drawing that is 196 variables as R2000, 207 as
+R2004, 246 as R2007, 247 as R2010 and 248 as R2013 or R2018 (`HeaderTextTests` pins each, when
+`DWG_CORPUS` points at the samples); 0.2.0 wrote at most eight. A drawing can have fewer than its
+release's count: a variable that is a null handle is not written (see the end of this section). A
+variable that only some releases store is written for those releases only. A variable DXF writes as
+the name of an object (`$CLAYER`, `$TEXTSTYLE`, `$CELTYPE`, `$DIMSTYLE`, `$CMLSTYLE`, `$DIMTXSTY`,
+`$DIMBLK` and the others of the dimension style, the user coordinate systems) is written with the
+name of the object the file's handle points at. `DWG.read` therefore gives SwiftDXF the drawing's
+current dimension style and text style, `$DIMSCALE`, `$LUNITS`, `$LUPREC` and the rest.
 
 `$DWGCODEPAGE` comes from the file header, and is named for the Windows pages 1250 to 1254 only
 (`ANSI_1252` in every sample).
@@ -222,9 +278,11 @@ In AutoCAD's DXF and not in the DWG's header section, so not written:
 | `$REALWORLDSCALE` | the DWG has an unexplained bit where it sits, 1 in every sample, so the bit cannot be told from a constant |
 
 AutoCAD's DXF names its default visual styles in `$INTERFEREOBJVS` and `$INTERFEREVPVS` where a
-DWG's header has null handles (the georeferenced drawing). SwiftDWG writes the variable only when
-the handle is set. The handles that are not variables (the table control objects, the dictionaries
-and the built-in line types) belong to the TABLES and OBJECTS sections and are not in the header.
+DWG's header has null handles (the georeferenced drawing, and the committed
+`BLOCKPOINTPARAMETER.dwg`, which `HeaderTextTests` compares with its DXF). SwiftDWG writes the
+variable only when the handle is set. The handles that are not variables (the table control
+objects, the dictionaries and the built-in line types) belong to the TABLES and OBJECTS sections
+and are not in the header.
 
 What is not checked: a user coordinate system that is named (no sample has one, so `$UCSNAME` and
 the like are empty in every comparison), a drawing whose `$CEPSNTYPE` is 3 (its `$CPSNID` is not
