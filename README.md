@@ -27,8 +27,9 @@ removed or changed in signature; the additions are the first item.
   `drawing.skipped["VIEWPORT"]` is `nil` now, and a loop that took every key of `skipped` for a
   type SwiftDXF does not model now also meets `NOT_DECODED_` keys (the `UNREADABLE_` keys were
   already there). The same rename is in `drawing.paperSpace`, which SwiftDXF fills by the type of
-  each paper-space record: a viewport in paper space is `paperSpace["NOT_DECODED_VIEWPORT"]` now,
-  and with `skipPaperSpace` set it is counted there and not in `skipped`. Test a key with `DWG.SkippedKind(typeName:)` (see [Use](#use)), or with
+  each paper-space record: a viewport in paper space is in `paperSpace` as
+  `"NOT_DECODED_VIEWPORT"` now, and also in `skipped`, unless `skipPaperSpace` is set, which leaves
+  it in `paperSpace` only. Test a key with `DWG.SkippedKind(typeName:)` (see [Use](#use)), or with
   `DWG.notDecodedPrefix`. A key with neither prefix is a record the reader wrote as itself and
   SwiftDXF does not model.
 - **The marker carries the entity's layer.** A not-decoded or unreadable entity is counted in
@@ -36,12 +37,15 @@ removed or changed in signature; the additions are the first item.
   layer, so every one was counted on layer `0`, and still is when the layer cannot be read.
 - **More is counted.** A proxy entity (`NOT_DECODED_ACAD_PROXY_ENTITY`), and an object in a
   block's list of entities that is of no entity type (`UNREADABLE_OBJECT`), were left out without a
-  count in 0.2.0.
+  count in 0.2.0. So were an attribute or an attribute definition that cannot be read
+  (`UNREADABLE_ATTRIB`, `UNREADABLE_ATTDEF`), which 0.2.0 did not read at all.
 - **Attributes, tolerances and wipeouts are decoded.** With SwiftDXF 0.6.0 or later, an `INSERT`'s
   `ATTRIB` records are in its `BlockReference.attributes`, a block's `ATTDEF` records in
   `Block.attributeDefinitions`, and `TOLERANCE` and `WIPEOUT` are entities. 0.2.0 wrote no
   `ATTRIB` at all, and wrote an `ATTDEF`, a `TOLERANCE` and a `WIPEOUT` as a record of their own
-  type with nothing in it. See [Limits](#limits).
+  type with nothing in it. With a SwiftDXF before 0.6.0, SwiftDXF's own notes have them tallied in
+  `skipped` instead, so `ATTRIB`, which 0.2.0 never wrote, is a new key there. See
+  [Limits](#limits).
 - **The DXF text has the header, and the drawing's header properties are set.** `DWG.dxfText`
   writes every system variable the DWG stores that AutoCAD's DXF has, in AutoCAD's order: 196 for
   an R2000 drawing, up to 248 for R2013 and R2018 (see [the header](#the-header-in-dxftext)), where
@@ -207,10 +211,9 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
 The HEADER section of `DWG.dxfText` has the system variables a DWG stores, with the group codes
 and in the order of AutoCAD's own DXF. For the sample drawing that is 196 variables as R2000, 207 as
 R2004, 246 as R2007, 247 as R2010 and 248 as R2013 or R2018 (`HeaderTextTests` pins each, when
-`DWG_CORPUS` points at the samples); 0.2.0 wrote at most eight. The two committed R2018 fixtures
-(`empty.dwg` and `BLOCKPOINTPARAMETER.dwg`) have 246: their `$INTERFEREOBJVS` and `$INTERFEREVPVS`
-are null handles, which are not written (see the end of this section). A variable that only some
-releases store is written for those releases only. A variable DXF writes as the name of an object
+`DWG_CORPUS` points at the samples); 0.2.0 wrote at most eight. A drawing can have fewer than its
+release's count: a variable that is a null handle is not written (see the end of this section). A
+variable that only some releases store is written for those releases only. A variable DXF writes as the name of an object
 (`$CLAYER`, `$TEXTSTYLE`, `$CELTYPE`, `$DIMSTYLE`, `$CMLSTYLE`, `$DIMTXSTY`, `$DIMBLK` and the
 others of the dimension style, the user coordinate systems) is written with the name of the object
 the file's handle points at. `DWG.read` therefore gives SwiftDXF the drawing's current dimension

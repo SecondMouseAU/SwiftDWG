@@ -8,6 +8,7 @@ extension DWG {
     /// A release sets this to its own tag before it is tagged, and the `release-version` workflow
     /// fails the tag if the two differ. The value is a plain `major.minor.patch` string, with no
     /// leading `v`, the same as the tags (`ReaderVersionTests`, `Scripts/check-reader-version.sh`).
-    /// A build of the main branch between two releases reports the last release made.
+    /// A build of the main branch between two releases reports the last release made, except from
+    /// the commit that sets this for the next release until that release is tagged.
     public static let readerVersion = "0.3.0"
 }
