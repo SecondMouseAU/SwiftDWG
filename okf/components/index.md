@@ -4,15 +4,24 @@ title: Components index
 resource: https://github.com/SecondMouseAU/SwiftDWG
 tags: [index]
 description: Public modules and API surfaces exposed by SwiftDWG.
-timestamp: 2026-12-06
+timestamp: 2026-12-08
 ---
 
 # Components
 
-- **`SwiftDWG`** (library): `DWG.version(of:)` and `DWG.looksLikeDWG(_:)` tell a DWG, and the
-  release it was saved as (`DWG.Version`, `AC1006` to `AC1032`), from its first bytes
-  (`Version.swift`). Reading the drawing into a `DXF.Drawing` is planned; see the README status
-  table.
+- **`SwiftDWG`** (library): reads a DWG into SwiftDXF's `DXF.Drawing`, for R14 to R2018
+  (`AC1014` to `AC1032`; R13, `AC1012`, is written and has never run, and the README status table
+  says what each release is checked against). Everything public is on the `DWG` namespace:
+  - `DWG.read(contentsOf:options:)` and `DWG.read(data:options:)` return the drawing, with
+    SwiftDXF's `DXF.ReadOptions` (`Read.swift`).
+  - `DWG.dxfText(data:)` returns the DXF text the drawing is read from.
+  - `DWG.version(of:)` and `DWG.looksLikeDWG(_:)` tell a DWG, and the release it was saved as
+    (`DWG.Version`, `AC1006` to `AC1032`), from its first bytes (`Version.swift`).
+  - `DWG.readerVersion` is the package's own release (next item).
+  - `DWG.SkippedKind`, `DWG.notDecodedPrefix`, `DWG.unreadablePrefix` and
+    `DWG.unreadableTableTypes` name what the reader leaves out (see "Skipped records" under
+    Assembly).
+  - `DWG.Error` is why a drawing could not be read (see "Errors").
 - **Reader version** (`DWG+ReaderVersion.swift`): `DWG.readerVersion`, a plain `major.minor.patch`
   string equal to the release tag, for a consumer to keep beside a drawing as a record of which
   release read it. It cannot know its own tag, so it is set by hand in the change that prepares a
@@ -20,8 +29,11 @@ timestamp: 2026-12-06
   (`.github/workflows/release-version.yml`) runs `Scripts/check-reader-version.sh <tag>` on every
   release tag and fails if the two differ. `ReaderVersionTests` pins the format, runs the script,
   and checks that the constant is never older than the latest tag in the checkout. It may be newer,
-  so the pull request that bumps it stays green. The 0.2.0 tag is from before the constant, so a
-  package resolved at 0.2.0 does not have it; 0.3.0 is the first release that does.
+  so the pull request that bumps it stays green. The suite also fails unless the README names the
+  same release in its Status line, in the `from:` of its Install snippet and in the
+  `DWG.readerVersion` comment of its Use block, so the change that sets the constant changes those
+  three too. The 0.2.0 tag is from before the constant, so a package resolved at 0.2.0 does not
+  have it; 0.3.0 is the first release that does.
 - **Bit reader** (`Internal/BitReader.swift`): the bit-coded values a DWG is made of, at any bit
   position (`BB`, `BS`, `BL`, `BLL`, `BD`, `DD`, `MC`, `MS`, handles, text), with a version-aware
   extrusion, thickness and text. Every read that runs past the end throws, never traps.
@@ -97,8 +109,6 @@ timestamp: 2026-12-06
   with AutoCAD's DXF in `CurvesTests`, `PolylinesTests` and `SurfacesTests`; polyface and mesh
   polylines are not decoded yet. R14's lightweight polylines keep the handles of the R2000 sample,
   and are compared with its DXF by handle in `ClassEntityTests`.
-- **Oracle tests** (`Tests/SwiftDWGTests/EntityOracleTests.swift`): decoded entities against the ones in
-  AutoCAD's own DXF export, by handle.
 - **DXF writer** (`Internal/DXFWriter.swift`): writes group codes and values as ASCII DXF. A drawing
   read from a DWG is handed to SwiftDXF as DXF text, so that it goes through the same code as one
   that came from a DXF (extrusions, block references, paper space, identities).
@@ -211,7 +221,8 @@ timestamp: 2026-12-06
   `headerVariables`, `codePage`, `measurement`, `currentDimensionStyleName`, `dimensionScale`,
   `linearUnitFormat` and `linearUnitPrecision` (SwiftDXF 0.6.0 or later), and the angle units of
   `dimensionDefaults` (SwiftDXF 0.7.0 or later), which were empty; the file's code page is named,
-  so SwiftDXF reads `%%nnn` through it.
+  so SwiftDXF reads `%%nnn` through it. `HeaderDrawingTests` checks those properties of what
+  `DWG.read` returns for the committed drawing, against AutoCAD's DXF of it.
 - **Colour and extended data** (`Internal/ColorIndex.swift`, `Internal/ExtendedData.swift`): the
   AutoCAD palette, used for the nearest index of a layer's true colour, and the decoder for the
   extended data an entity carries, which holds a dimension's style overrides.
