@@ -98,32 +98,55 @@ struct HeaderDrawingTests {
         #expect(Self.find(property.path, in: ours) == expected, "DWG.read")
     }
 
-    /// The names in `headerVariables`, or `nil` when the SwiftDXF has no such property.
-    private static func headerVariableNames(_ drawing: DXF.Drawing) -> Set<String>? {
+    /// `headerVariables` as the DXF groups of each name, or `nil` when the SwiftDXF has no such
+    /// property.
+    private static func headerGroups(_ drawing: DXF.Drawing) -> [String: [DXFReference.Tag]]? {
         let property = Mirror(reflecting: drawing).children.first { $0.label == "headerVariables" }
-        return (property?.value as? [String: Any]).map { Set($0.keys) }
+        return (property?.value as? [String: Any])?.mapValues { variable in
+            let values = Mirror(reflecting: variable).children.first { $0.label == "values" }
+            return (values?.value as? [Any] ?? []).compactMap { value in
+                guard case .value(let code) = find(["code"], in: value), let code = Int(code),
+                    case .value(let text) = find(["text"], in: value)
+                else { return nil }
+                return DXFReference.Tag(code: code, value: text)
+            }
+        }
     }
 
-    @Test("headerVariables has every variable of AutoCAD's DXF that the DWG header holds")
+    @Test("headerVariables has each variable of AutoCAD's DXF that the DWG holds, with its value")
     func headerVariables() throws {
         let (ours, theirs) = try Self.drawings()
-        let mine = Self.headerVariableNames(ours)
+        let mine = Self.headerGroups(ours)
         guard Self.swiftDXF(isAtLeast: "0.6.0") else {
             #expect(mine == nil)
             return
         }
+        guard let mine, let other = Self.headerGroups(theirs) else {
+            Issue.record("a drawing has no headerVariables")
+            return
+        }
         // What AutoCAD's DXF has and SwiftDWG does not write is listed in `HeaderTextTests`, and
         // this drawing has null handles for the two it may default.
-        let expected = (Self.headerVariableNames(theirs) ?? [])
+        let expected = Set(other.keys)
             .subtracting(HeaderTextTests.notInTheHeaderSection.keys)
             .subtracting(HeaderTextTests.defaultedPointers)
         #expect(expected.count == 246)
-        if let mine {
-            let missing = expected.subtracting(mine).sorted()
-            let extra = mine.subtracting(expected).sorted()
-            #expect(mine == expected, "missing: \(missing); extra: \(extra)")
-        } else {
-            Issue.record("the drawing has no headerVariables")
+        let missing = expected.subtracting(mine.keys).sorted()
+        let extra = Set(mine.keys).subtracting(expected).sorted()
+        #expect(Set(mine.keys) == expected, "missing: \(missing); extra: \(extra)")
+
+        // The values, with the allowances of `HeaderTextTests`: the DXF is of another save.
+        let decoded = try HeaderInput(Fixtures.data("BLOCKPOINTPARAMETER.dwg")).read()
+        for name in expected.sorted() {
+            guard let read = mine[name], let wanted = other[name] else { continue }
+            #expect(!read.isEmpty, "\(name): no value")
+            let outcome = HeaderTextTests.compare(
+                name, ours: read, theirs: wanted, decoded: decoded)
+            if case .differs(let how) = outcome,
+                !HeaderTextTests.editedBetweenSaves.contains(name)
+            {
+                Issue.record("\(name): \(how)")
+            }
         }
     }
 }
