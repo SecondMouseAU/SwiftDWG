@@ -3,31 +3,6 @@ import Testing
 
 @testable import SwiftDWG
 
-/// A release number, `major.minor.patch` and nothing else, compared as numbers.
-private struct ReleaseNumber: Comparable {
-    let text: String
-    let parts: [Int]
-
-    /// The number from text of exactly three dot-separated runs of digits, or `nil`.
-    init?(_ text: String) {
-        let pieces = text.split(separator: ".", omittingEmptySubsequences: false)
-        guard pieces.count == 3 else { return nil }
-        var parts: [Int] = []
-        for piece in pieces {
-            guard !piece.isEmpty, piece.allSatisfy({ $0.isASCII && $0.isNumber }),
-                let value = Int(piece)
-            else { return nil }
-            parts.append(value)
-        }
-        self.text = text
-        self.parts = parts
-    }
-
-    static func < (lhs: ReleaseNumber, rhs: ReleaseNumber) -> Bool {
-        lhs.parts.lexicographicallyPrecedes(rhs.parts)
-    }
-}
-
 @Suite("Reader version")
 struct ReaderVersionTests {
     private static let root = URL(fileURLWithPath: #filePath)
@@ -85,6 +60,42 @@ struct ReaderVersionTests {
         #expect(
             current >= latest,
             "DWG.readerVersion \(DWG.readerVersion) is older than the tag \(latest.text)")
+    }
+
+    /// A place where the README names the release, with the pattern whose group is the number.
+    struct ReadmePlace: Sendable, CustomTestStringConvertible {
+        var testDescription: String
+        var pattern: String
+    }
+
+    /// The release strings of the README that a release has to move.
+    static let readmePlaces = [
+        ReadmePlace(
+            testDescription: "the Status line",
+            pattern: #"^> \*\*Status: ([0-9A-Za-z.+-]+)\.\*\*"#),
+        ReadmePlace(
+            testDescription: "the from: of the Install snippet",
+            pattern: #"SwiftDWG\.git", from: "([^"]*)""#),
+        ReadmePlace(
+            testDescription: "the DWG.readerVersion comment of the Use block",
+            pattern: #"^DWG\.readerVersion +// "([^"]*)""#),
+    ]
+
+    @Test("the README names the reader version", arguments: readmePlaces)
+    func readmeRelease(place: ReadmePlace) throws {
+        let readme = try String(
+            contentsOf: Self.root.appendingPathComponent("README.md"), encoding: .utf8)
+        let expression = try NSRegularExpression(
+            pattern: place.pattern, options: .anchorsMatchLines)
+        let all = NSRange(readme.startIndex..., in: readme)
+        let named = expression.matches(in: readme, range: all).compactMap {
+            Range($0.range(at: 1), in: readme).map { String(readme[$0]) }
+        }
+        // Exactly once: a line reworded so that the pattern misses it fails too.
+        #expect(
+            named == [DWG.readerVersion],
+            "\(place.testDescription) of README.md names \(named): DWG.readerVersion is \(DWG.readerVersion)"
+        )
     }
 
     @Test("the release script reads the constant from the source and compares it with a tag")

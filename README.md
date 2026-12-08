@@ -82,13 +82,20 @@ drawing model it returns, and on nothing else.
 ## Use
 
 ```swift
+import Foundation
 import SwiftDWG
 import SwiftDXF
 
+let url = URL(fileURLWithPath: "drawing.dwg")
+let data = try Data(contentsOf: url)
+
 let drawing = try DWG.read(contentsOf: url)      // a DXF.Drawing, the same model SwiftDXF gives
 drawing.entities                                 // lines, arcs, circles, polylines, text, dimensions, ...
-drawing.identities[0].handle                     // the entity's handle, as in the DXF
-drawing.layers, drawing.lineTypes, drawing.blocks, drawing.dimensionStyles
+drawing.identities.first?.handle                 // the first entity's handle, as in the DXF
+drawing.layers                                   // the layer table
+drawing.lineTypes                                // the line type table
+drawing.dimensionStyles                          // the dimension style table
+drawing.blocks                                   // the block definitions
 
 // Block references and paper space are handled by SwiftDXF's options:
 let flat = try DWG.read(contentsOf: url, options: .init(expandBlocks: true))
