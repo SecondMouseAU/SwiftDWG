@@ -10,5 +10,5 @@ extension DWG {
     /// leading `v`, the same as the tags (`ReaderVersionTests`, `Scripts/check-reader-version.sh`).
     /// A build of the main branch between two releases reports the last release made, except from
     /// the commit that sets this for the next release until that release is tagged.
-    public static let readerVersion = "0.3.0"
+    public static let readerVersion = "0.4.0"
 }
