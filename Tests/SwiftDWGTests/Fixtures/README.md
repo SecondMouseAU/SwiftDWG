@@ -39,3 +39,9 @@ entries among them by name.
 the same DXF exports, group by group: the three tolerances and the one wipeout of each of the six
 `sample_AC10xx.dwg` files from R2000 to R2018, and, for the R14 file, the ones in the R2000 DXF.
 The committed fixtures hold neither type.
+
+`AnonymousBlockNameTests` reads `BLOCKPOINTPARAMETER.dwg` with the BLOCK entity of each of its two
+anonymous blocks (`*U3`, `*U4`) replaced, in memory, by one that states only `*U`, which is what
+some R2000 files of other programs hold for every dimension block. The file on disk is not changed.
+With `DWG_CORPUS` it does the same to every anonymous block of `sample_AC1015.dwg`, which has
+dimensions. The drawings the fault was found in are third-party and are not committed.

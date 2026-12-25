@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/SwiftDWG
 tags: [index]
 description: Public modules and API surfaces exposed by SwiftDWG.
-timestamp: 2026-12-08
+timestamp: 2026-12-25
 ---
 
 # Components
@@ -162,6 +162,25 @@ timestamp: 2026-12-08
   vertex that cannot be read is written as it is found: each as an `UNREADABLE_<type>` record, so
   SwiftDXF counts it (`Tests/SwiftDWGTests/DamagedFileTests.swift`). An entity of a type no decoder
   is written for is counted too, as `NOT_DECODED_<type>`: see the next item.
+  - **Names of anonymous blocks** (`Assembly/Document+AnonymousBlockNames.swift`): a block's name
+    is its BLOCK entity's when that has one, and its record's otherwise. AutoCAD writes the whole
+    name of an anonymous block in the BLOCK entity (`*D12`); the record has only `*` and the type
+    letter. Some R2000 files that AutoCAD did not write state `*D` in the BLOCK entity too, for
+    every dimension block (their spaces are `*MODEL_SPACE` and `*PAPER_SPACE`, in capitals), so
+    every `DIMENSION` named one block (#28). `Document.numberBareAnonymousBlocks()`, run at the
+    end of `loadBlocks()`, gives each block whose name is `*` and one letter the letter and a
+    number: counted from 1 for each letter, in the order of `Document.blocks` (the block control
+    object's entries, which is the order the blocks are written in), passing over a number that
+    would make a name another block has, compared without case. It sets `Block.name` and
+    `blockNames[handle]`, which is where the `BLOCK` record (groups 2 and 3) and group 2 of
+    `INSERT` and `DIMENSION` take the name from, so they agree. The model space, the paper spaces
+    and a name that has a number are not touched, so a file AutoCAD wrote gives the same text as
+    before. The DXF text has no `BLOCK_RECORD` table, so there is no record there to rename. No
+    drawing that may be committed has such names, so `AnonymousBlockNameTests` puts a BLOCK
+    entity that states only `*U` in place of the two anonymous blocks' own in
+    `BLOCKPOINTPARAMETER.dwg`, and does the same to every anonymous block of the R2000 sample
+    (needs `DWG_CORPUS`), then checks that each `INSERT` and `DIMENSION` names the block it
+    names in the drawing as written.
   - **Skipped records** (`SkippedKind.swift`, `Assembly/DXFEmitter+Skipped.swift`): the public
     `DWG.SkippedKind` is the one place the names of what the reader leaves out are made and taken
     apart: `NOT_DECODED_<type>` (`DWG.notDecodedPrefix`) for an entity of a type no decoder reads,

@@ -52,7 +52,10 @@ struct ControlObjectData {
 /// The file keeps only the name here. The flags, base point and description of the block are in its
 /// block record (`BlockHeaderData`).
 struct BlockData {
-    /// The name of the block, with the whole name of an anonymous block.
+    /// The name of the block, as the file has it.
+    ///
+    /// AutoCAD writes the whole name of an anonymous block here (`*D12`). Some other programs
+    /// write only `*D`, as the block record does.
     var name = ""
 }
 
