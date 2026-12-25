@@ -18,7 +18,7 @@ Changes on `main` since 0.3.0, each as a paragraph of its own.
 A `SPLINE` that the DWG keeps as fit points holds a tangent for each end, and `DWG.dxfText` now
 writes them: group 12 (with 22 and 32) for the start and group 13 (with 23 and 33) for the end,
 after the counts (groups 70 to 74) and before the fit points. A tangent that is all zeros is one
-that was not set, and is left out, so a spline with no tangents is written as it was; one end can
+that was not set, and is left out (as is one that is not a number), so a spline with no tangents is written as it was; one end can
 have a tangent and the other none. A spline kept as control points and knots holds no tangents, and
 its record is unchanged. A `DIMSTYLE` record now has group 45, the style's rounding (DIMRND), when
 it is not 0, after group 3 and before group 78; a style that does not round is written as it was,

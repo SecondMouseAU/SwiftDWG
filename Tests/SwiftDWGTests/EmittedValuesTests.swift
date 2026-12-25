@@ -80,6 +80,12 @@ struct EmittedValuesTests {
         #expect(
             first.groups.map(\.code) == Self.fitPointCodes + [12, 22, 32] + Self.threeFitPoints)
 
+        var notANumber = Self.fitPointSpline()
+        notANumber.startTangent = DXF.Point(1, .nan, 0)
+        notANumber.endTangent = DXF.Point(.infinity, 0, 0)
+        let damaged = try Self.record(.spline(notANumber))
+        #expect(damaged.groups.map(\.code) == Self.fitPointCodes + Self.threeFitPoints)
+
         var endOnly = Self.fitPointSpline()
         endOnly.endTangent = DXF.Point(0, -1, 0)
         let last = try Self.record(.spline(endOnly))
