@@ -40,6 +40,13 @@ the same DXF exports, group by group: the three tolerances and the one wipeout o
 `sample_AC10xx.dwg` files from R2000 to R2018, and, for the R14 file, the ones in the R2000 DXF.
 The committed fixtures hold neither type.
 
+`EmittedValuesTests` compares, for the six `sample_AC10xx.dwg` files from R2000 to R2018 and the
+same DXF exports: the line type scale of every entity (group 48, which one point of the drawing
+has), group 45 of the six dimension styles (none has it, in either file), the style overrides of
+the three dimensions that have them, group for group, and the tangents of the one spline that R2013
+and R2018 keep as fit points, through the control points AutoCAD's DXF has for it. No sample has a
+dimension style that rounds, and AutoCAD's DXF of the samples has no spline with fit points, so
+group 45 with a value and groups 12 and 13 are checked on records made by hand.
 `AnonymousBlockNameTests` reads `BLOCKPOINTPARAMETER.dwg` with the BLOCK entity of each of its two
 anonymous blocks (`*U3`, `*U4`) replaced, in memory, by one that states only `*U`, which is what
 some R2000 files of other programs hold for every dimension block. The file on disk is not changed.

@@ -94,6 +94,7 @@ struct DXFEmitter {
             // Only what differs from the defaults is written, as AutoCAD does, so that a variable
             // the file does not state stays unstated.
             if !style.postfix.isEmpty { writer.group(3, style.postfix) }
+            if style.rounding != 0 { writer.group(45, style.rounding) }
             if style.zeroSuppression != 0 { writer.group(78, style.zeroSuppression) }
             if style.linearScale != 1.0 { writer.group(144, style.linearScale) }
             if style.decimals != 4 { writer.group(271, style.decimals) }

@@ -14,6 +14,21 @@ dependency, so it builds wherever Swift does.
 
 Changes on `main` since 0.3.0, each as a paragraph of its own.
 
+**A fit-point spline's end tangents and a dimension style's rounding are in the DXF text (#29).**
+A `SPLINE` that the DWG keeps as fit points holds a tangent for each end, and `DWG.dxfText` now
+writes them: group 12 (with 22 and 32) for the start and group 13 (with 23 and 33) for the end,
+after the counts (groups 70 to 74) and before the fit points. A tangent that is all zeros is one
+that was not set, and is left out (as is one that is not a number), so a spline with no tangents is written as it was; one end can
+have a tangent and the other none. A spline kept as control points and knots holds no tangents, and
+its record is unchanged. A `DIMSTYLE` record now has group 45, the style's rounding (DIMRND), when
+it is not 0, after group 3 and before group 78; a style that does not round is written as it was,
+as in AutoCAD's DXF. Nothing else of the text changes. A SwiftDXF that reads these groups gives
+them in its drawing; one that does not ignores them. Three things asked
+about at the same time were already in the text and are now pinned by tests: an entity's line type
+scale (group 48, left out when it is 1), `$LTSCALE`, `$CELTSCALE` and `$DIMRND` in the header, and
+a `DIMENSION`'s own style overrides (the `ACAD` application's `DSTYLE` extended data, where a
+rounding is a `1070` of 45 and a `1040` value).
+
 **An anonymous block that the file names only `*` and a letter gets a name of its own (#28).**
 Some R2000 (`AC1015`) files that AutoCAD did not write state `*D` in the BLOCK entity of every
 dimension block, where AutoCAD writes `*D12`. Every `DIMENSION` of such a file then named the one
@@ -162,7 +177,9 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
 
 - **Splines kept as fit points only.** AutoCAD R2013 and later may store a spline as its fit
   points, where its DXF has computed control points and knots. SwiftDWG gives the fit points and
-  no control points.
+  no control points, with the tangent the file holds for each end (groups 12 and 13) when it is
+  not zero. A tangent has the length the file stores, which is not always 1: read it as a
+  direction, pointing the way the curve runs at both ends.
 - **Leader hook lines.** The DWG holds no vertex for the hook line, and AutoCAD adds one when it
   writes DXF. SwiftDWG gives the vertices the DWG has.
 - **True colours.** An entity's true colour comes with the palette index AutoCAD chose. A layer's
