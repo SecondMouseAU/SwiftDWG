@@ -192,15 +192,15 @@ extension DXFEmitter {
     private mutating func writeSpline(_ spline: SplineData, common: EntityCommon, space: Space) {
         writer.begin("SPLINE")
         writeCommon(common, space: space)
-        var flags = 8
-        if spline.isClosed { flags |= 1 }
-        if spline.isPeriodic { flags |= 2 }
-        if spline.isRational { flags |= 4 }
-        writer.group(70, flags)
+        writer.group(70, Self.splineFlags(spline))
         writer.group(71, spline.degree)
         writer.group(72, spline.knots.count)
         writer.group(73, spline.controlPoints.count)
         writer.group(74, spline.fitPoints.count)
+        // The fit tolerance is the fit-point form's alone, and comes before the tangents.
+        if spline.scenario == 2, spline.fitTolerance.isFinite {
+            writer.group(44, spline.fitTolerance)
+        }
         // Only the fit-point form holds tangents. A tangent that is all zeros is one that was not
         // set, and is left out, as is one that is not a number.
         for (code, tangent) in [(12, spline.startTangent), (13, spline.endTangent)]
@@ -213,6 +213,31 @@ extension DXFEmitter {
         for weight in spline.weights { writer.group(41, weight) }
         for point in spline.controlPoints { writer.point(10, point) }
         for point in spline.fitPoints { writer.point(11, point) }
+    }
+
+    /// Group 70 of a spline: closed, periodic, rational and planar, and for the fit-point form how
+    /// it was made.
+    ///
+    /// AutoCAD's DXF marks a spline made from fit points with 1024 and names the knots it made for
+    /// them: 32 for chord lengths, 64 for their square roots, 128 for uniform ones. The end
+    /// tangents are derivatives over those knots, so a reader needs the bit to rebuild the curve.
+    /// A release before R2013 stores no knot parameter, and its fit-point form is by chord length,
+    /// which is the value the decoder leaves. A spline kept as control points and knots has none
+    /// of these bits: its knots are its own.
+    static func splineFlags(_ spline: SplineData) -> Int {
+        var flags = 8
+        if spline.isClosed { flags |= 1 }
+        if spline.isPeriodic { flags |= 2 }
+        if spline.isRational { flags |= 4 }
+        guard spline.scenario == 2 else { return flags }
+        if spline.methodFlags & 1 != 0 { flags |= 1024 }
+        switch spline.knotParameter {
+        case 0: flags |= 32
+        case 1: flags |= 64
+        case 2: flags |= 128
+        default: break
+        }
+        return flags
     }
 
     private mutating func writeLWPolyline(

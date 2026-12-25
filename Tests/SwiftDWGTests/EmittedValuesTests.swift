@@ -47,7 +47,10 @@ struct EmittedValuesTests {
         return spline
     }
 
-    static let fitPointCodes = [5, 8, 70, 71, 72, 73, 74]
+    /// What every spline record starts with.
+    static let countCodes = [5, 8, 70, 71, 72, 73, 74]
+    /// The same for a fit-point spline, which has its fit tolerance after the counts.
+    static let fitPointCodes = countCodes + [44]
     static let threeFitPoints = [11, 21, 31, 11, 21, 31, 11, 21, 31]
 
     @Test("a fit-point spline's tangents are groups 12 and 13, after the counts")
@@ -66,7 +69,8 @@ struct EmittedValuesTests {
         if let end = record.point(13, 23, 33) {
             #expect(end.x == -0.125 && end.y == 3 && end.z == 0)
         }
-        #expect(record.int(70) == 8 && record.int(74) == 3)
+        // 1024 for the fit-point method, 32 for knots by chord length, 8 as before.
+        #expect(record.int(70) == 1064 && record.int(74) == 3)
     }
 
     @Test("a tangent that is all zeros is not written, so a spline with none is as it was")
@@ -108,7 +112,7 @@ struct EmittedValuesTests {
         let record = try Self.record(.spline(spline))
         #expect(
             record.groups.map(\.code)
-                == Self.fitPointCodes + [40, 40, 40, 40, 41, 41, 10, 20, 30, 10, 20, 30])
+                == Self.countCodes + [40, 40, 40, 40, 41, 41, 10, 20, 30, 10, 20, 30])
         #expect(record.int(70) == 15)
         // The tolerances are not written, as before.
         #expect(record.first(42) == nil && record.first(43) == nil && record.first(44) == nil)
@@ -360,8 +364,9 @@ struct EmittedValuesTests {
             var withTangents = 0
             for (handle, record) in mine {
                 let other = try #require(reference[handle], "\(name) \(handle)")
-                // AutoCAD's flags also say how the spline was made, which is not written here.
-                #expect(record.int(70) == (other.int(70) ?? 0) & 15, "\(name) \(handle)")
+                // The bits above 8 say how the spline was made: `SplineFlagsTests` compares them.
+                #expect(
+                    (record.int(70) ?? 0) & 15 == (other.int(70) ?? 0) & 15, "\(name) \(handle)")
                 #expect(record.first(71) == other.first(71), "\(name) \(handle)")
                 let fits = CurveOracle.points(record, 11, 21, 31)
                 guard !fits.isEmpty else {
@@ -389,7 +394,7 @@ struct EmittedValuesTests {
                 // The tangents come after the counts and before the fit points.
                 let codes = record.groups.map(\.code)
                 #expect(
-                    codes.drop { $0 != 74 }.dropFirst().prefix(6) == [12, 22, 32, 13, 23, 33],
+                    codes.drop { $0 != 74 }.dropFirst().prefix(7) == [44, 12, 22, 32, 13, 23, 33],
                     "\(name) \(handle)")
                 withTangents += 1
             }
