@@ -9,8 +9,9 @@ struct BlockHeaderData {
     /// The entry and its name.
     ///
     /// The file writes an anonymous block as `*` and a type letter (`*D`, `*U`), and the paper
-    /// spaces as `*Paper_Space`, with no number. The BLOCK entity has the whole name, but AutoCAD
-    /// numbers anonymous blocks again when it writes a DXF, so the two files can differ in it.
+    /// spaces as `*Paper_Space`, with no number. The BLOCK entity has the whole name in a file
+    /// AutoCAD wrote, but AutoCAD numbers anonymous blocks again when it writes a DXF, so the two
+    /// files can differ in it. Some other programs write the BLOCK entity with no number too.
     var entry = TableEntryCommon()
     /// Whether the block is anonymous (bit 1 of the DXF block flags).
     var isAnonymous = false

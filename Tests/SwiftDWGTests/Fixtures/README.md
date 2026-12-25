@@ -47,3 +47,8 @@ the three dimensions that have them, group for group, and the tangents of the on
 and R2018 keep as fit points, through the control points AutoCAD's DXF has for it. No sample has a
 dimension style that rounds, and AutoCAD's DXF of the samples has no spline with fit points, so
 group 45 with a value and groups 12 and 13 are checked on records made by hand.
+`AnonymousBlockNameTests` reads `BLOCKPOINTPARAMETER.dwg` with the BLOCK entity of each of its two
+anonymous blocks (`*U3`, `*U4`) replaced, in memory, by one that states only `*U`, which is what
+some R2000 files of other programs hold for every dimension block. The file on disk is not changed.
+With `DWG_CORPUS` it does the same to every anonymous block of `sample_AC1015.dwg`, which has
+dimensions. The drawings the fault was found in are third-party and are not committed.

@@ -29,6 +29,19 @@ scale (group 48, left out when it is 1), `$LTSCALE`, `$CELTSCALE` and `$DIMRND` 
 a `DIMENSION`'s own style overrides (the `ACAD` application's `DSTYLE` extended data, where a
 rounding is a `1070` of 45 and a `1040` value).
 
+**An anonymous block that the file names only `*` and a letter gets a name of its own (#28).**
+Some R2000 (`AC1015`) files that AutoCAD did not write state `*D` in the BLOCK entity of every
+dimension block, where AutoCAD writes `*D12`. Every `DIMENSION` of such a file then named the one
+block `*D` in group 2, and a consumer that looked a block up by name got the first one for each
+dimension. Each such block is now written as the letter and a number (`*D1`, `*D2`; `*U`, `*X`,
+`*T` and the others the same), counted from 1 for each letter in the order the blocks are written
+in, passing over a number that would repeat a name another block of the drawing has. The name is
+the same in the `BLOCK` record (groups 2 and 3) and in group 2 of each `DIMENSION` and `INSERT`
+that names the block. A block whose BLOCK entity cannot be read, so that only the record's `*U`
+was left, is named the same way. A file whose anonymous blocks have their numbers reads as before,
+to the byte: on 60 real drawings from R14 to R2018 the DXF text of 57 is unchanged, and the three
+that change are the three with a shared `*D` (80 dimensions), where only the names differ.
+
 ## Changed from 0.2.0
 
 What a consumer of 0.2.0 sees differently in a drawing read from a DWG, and in the DXF text it is
@@ -232,7 +245,11 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
   its single-byte text in its header. SwiftDWG decodes the ones in `Internal/CodePage.swift` and
   reads any other, such as the DOS and the double-byte Asian pages, as Windows-1252, so that text
   can come out wrong. R2007 and later files store text as UTF-16 and are not affected.
-- **Anonymous block names** keep their DWG numbers; AutoCAD's DXF renumbers them.
+- **Anonymous block names** keep their DWG numbers; AutoCAD's DXF renumbers them. Where the file
+  gives one no number (`*D` for every dimension block, which some programs other than AutoCAD
+  write in R2000 files), the reader gives it one, so that no two blocks share a name: `*D1`, `*D2`
+  and so on, for each letter, in the order of the blocks, passing over a name another block has.
+  The numbers are this reader's and need not be the ones AutoCAD's DXF of the drawing would have.
 - Performance has not been measured.
 
 ## The header in `dxfText`
