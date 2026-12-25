@@ -116,8 +116,19 @@ timestamp: 2026-12-25
   spline (it writes the R2013 and R2018 one as the control points it works out), so the values are
   checked through those control points, which are a third of each tangent in from the ends, and
   the place of the groups and the omission of a zero tangent follow ACadSharp's DXF writer, not an
-  AutoCAD export. The tolerances (groups 42 to 44) and the bits of group 70 above 8 are not
-  written.
+  AutoCAD export. Group 70 of the fit-point form says how the spline was made
+  (`DXFEmitter.splineFlags`, #32): 1024 when the file's method flags say fit points, and 32, 64 or
+  128 for a knot parameter of 0 (chord length), 1 (square root) or 2 (uniform). R2013 and later
+  store both; for an earlier release the decoder leaves the fit-point flag and chord length, which
+  is what AutoCAD's DXF of an R2000 drawing has (1064). The same form has group 44, the fit
+  tolerance, after the counts and before the tangents. The control-point form has neither, since
+  no sample shows a file that says how such a spline was made: AutoCAD's DXF of the R2000 to R2010
+  samples has 1160 for a spline those files keep as control points, and the text has 8, which
+  `SplineFlagsTests` pins. That suite compares group 70 of every spline of the samples with
+  AutoCAD's DXF (`DWG_CORPUS`), and the flags, fit tolerance, tangents and fit points of fit-point
+  splines with AutoCAD's DXF of any drawing in the folder `DWG_SPLINE_PAIRS` names (a `.dwg` with
+  its `.dxf` beside it). The square-root bit and a closed fit-point spline are in no sample. The
+  knot and control-point tolerances (groups 42 and 43) are not written.
 - **DXF writer** (`Internal/DXFWriter.swift`): writes group codes and values as ASCII DXF. A drawing
   read from a DWG is handed to SwiftDXF as DXF text, so that it goes through the same code as one
   that came from a DXF (extrusions, block references, paper space, identities).

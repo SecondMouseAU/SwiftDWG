@@ -47,6 +47,21 @@ the three dimensions that have them, group for group, and the tangents of the on
 and R2018 keep as fit points, through the control points AutoCAD's DXF has for it. No sample has a
 dimension style that rounds, and AutoCAD's DXF of the samples has no spline with fit points, so
 group 45 with a value and groups 12 and 13 are checked on records made by hand.
+
+`SplineFlagsTests` compares group 70 of the two splines of each of the same six samples with the
+same DXF exports. The second spline was made from two fit points with uniform knots, and AutoCAD's
+DXF has 1160 for it in every release. R2013 and R2018 keep it as fit points with its
+parameterisation, and the text has 1160; R2000 to R2010 keep it as control points and knots with
+nothing that says how it was made, and the text has 8, which the test pins as the one difference.
+AutoCAD's DXF of the samples has no fit points, so it has no group 44 either. The suite's last test
+needs a second folder, named by `DWG_SPLINE_PAIRS`: any drawings, each with AutoCAD's DXF of it
+beside it under the same name (`x.dwg`, `x.dxf`), of which every spline that the DWG keeps as fit
+points is compared with the DXF's record for group 70, the fit tolerance (group 44), the tangents
+and the fit points. It was run on `example_2000` and `example_2018` of LibreDWG's test data (two
+chord-length splines each, flags 1064, fit tolerances 1e-10 and 1.0), whose DXF files state
+AutoCAD's own header and hold the control points AutoCAD works out. Those drawings are not
+committed, and nothing of LibreDWG's source was read.
+
 `AnonymousBlockNameTests` reads `BLOCKPOINTPARAMETER.dwg` with the BLOCK entity of each of its two
 anonymous blocks (`*U3`, `*U4`) replaced, in memory, by one that states only `*U`, which is what
 some R2000 files of other programs hold for every dimension block. The file on disk is not changed.

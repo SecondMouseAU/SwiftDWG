@@ -34,6 +34,9 @@ struct SplineData {
     /// parameterisation in use. Before R2013 this is 1 when the scenario is 2, and else 0.
     var methodFlags = 0
     /// How the knots were made: 0 chord, 1 square root, 2 uniform, 15 custom.
+    ///
+    /// R2013 and later store it. Before R2013 it is 15 for the control-point form, and 0 for the
+    /// fit-point form, whose knots those releases do not name and AutoCAD makes by chord length.
     var knotParameter = 0
     var degree = 0
     /// Whether weights are in use: the rational flag of the control-point form.

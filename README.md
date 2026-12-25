@@ -29,6 +29,21 @@ scale (group 48, left out when it is 1), `$LTSCALE`, `$CELTSCALE` and `$DIMRND` 
 a `DIMENSION`'s own style overrides (the `ACAD` application's `DSTYLE` extended data, where a
 rounding is a `1070` of 45 and a `1040` value).
 
+**A fit-point spline says how it was made in group 70, and has its fit tolerance (#32).** A
+`SPLINE` that the DWG keeps as fit points now has, in group 70, 1024 for the fit-point method and
+one bit for the knots AutoCAD made for the points: 32 for chord length, 64 for square root, 128 for
+uniform. So a chord-length one has 1064 where it had 8, and a uniform one 1160, as in AutoCAD's
+DXF. The end tangents (groups 12 and 13) are the curve's end derivatives over those knots, so a
+reader needs the bit to build AutoCAD's curve: the uniform spline of the R2013 sample read as chord
+length is 37.7 drawing units from it. R2013 and later store the parameterisation; an earlier
+release does not, and its fit-point form is by chord length (AutoCAD's DXF of an R2000 drawing has
+1064 for such a spline). The same record now has group 44, the fit tolerance, after the counts and
+before the tangents, where AutoCAD's DXF has it; AutoCAD's curve passes within that distance of
+the fit points and not through them when it is not near zero. Bits 1, 2, 4 and 8 are as they were,
+and a spline kept as control points and knots is written as it was, with no new bit and no group
+44. Nothing else of the text changes: on 38 local drawings from R14 to R2018 the text of 12
+differs, in the group 70 value and the added group 44 of their 20 fit-point splines only.
+
 **An anonymous block that the file names only `*` and a letter gets a name of its own (#28).**
 Some R2000 (`AC1015`) files that AutoCAD did not write state `*D` in the BLOCK entity of every
 dimension block, where AutoCAD writes `*D12`. Every `DIMENSION` of such a file then named the one
@@ -178,8 +193,13 @@ What is not the same as AutoCAD's DXF, each of which a test pins:
 - **Splines kept as fit points only.** AutoCAD R2013 and later may store a spline as its fit
   points, where its DXF has computed control points and knots. SwiftDWG gives the fit points and
   no control points, with the tangent the file holds for each end (groups 12 and 13) when it is
-  not zero. A tangent has the length the file stores, which is not always 1: read it as a
-  direction, pointing the way the curve runs at both ends.
+  not zero. A tangent has the length the file stores, which is not always 1: it is the curve's
+  derivative at that end over the knots that group 70 names (32 chord length, 64 square root, 128
+  uniform), pointing the way the curve runs at both ends.
+- **How a control-point spline was made.** AutoCAD's DXF also marks a spline that it made from
+  fit points and keeps as control points and knots (1160 for one spline of each sample). The
+  R2000 to R2010 files hold nothing that says so, and SwiftDWG writes 8 for it. Groups 42 and 43
+  (the knot and control-point tolerances), which AutoCAD writes on every spline, are not written.
 - **Leader hook lines.** The DWG holds no vertex for the hook line, and AutoCAD adds one when it
   writes DXF. SwiftDWG gives the vertices the DWG has.
 - **True colours.** An entity's true colour comes with the palette index AutoCAD chose. A layer's
