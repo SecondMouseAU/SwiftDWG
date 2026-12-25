@@ -5,14 +5,17 @@ model as [SwiftDXF](https://github.com/SecondMouseAU/SwiftDXF): entities with la
 identity for each (its handle), blocks and tables. No binary, no subprocess, no C or Rust
 dependency, so it builds wherever Swift does.
 
-> **Status: 0.3.0.** `DWG.read` returns the drawing for R14 to R2018 files and matches AutoCAD's
+> **Status: 0.4.0.** `DWG.read` returns the drawing for R14 to R2018 files and matches AutoCAD's
 > own DXF export of the same drawings on every release that has one to compare (R14 does not, see
 > the [status](#status) table). The [limits](#limits) below are real. Try it on your own files before relying on it.
-> A consumer of 0.2.0 has changes to handle: see [Changed from 0.2.0](#changed-from-020).
+> A consumer of 0.3.0 has changes to handle: see [Changed from 0.3.0](#changed-from-030).
 
-## Unreleased
+## Changed from 0.3.0
 
-Changes on `main` since 0.3.0, each as a paragraph of its own.
+What a consumer of 0.3.0 sees differently in the DXF text (`DWG.dxfText`) and so in a drawing read
+from a DWG, each as a paragraph of its own. Nothing public was added, removed or changed in
+signature. SwiftDXF 0.8.0 or later reads the spline tangents and the rounding into its drawing; an
+earlier one ignores those groups.
 
 **A fit-point spline's end tangents and a dimension style's rounding are in the DXF text (#29).**
 A `SPLINE` that the DWG keeps as fit points holds a tangent for each end, and `DWG.dxfText` now
@@ -116,7 +119,7 @@ gap, with the same shape: one import, one model.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/SecondMouseAU/SwiftDWG.git", from: "0.3.0")
+    .package(url: "https://github.com/SecondMouseAU/SwiftDWG.git", from: "0.4.0")
 ],
 targets: [
     .target(name: "YourTarget", dependencies: [.product(name: "SwiftDWG", package: "SwiftDWG")])
@@ -148,7 +151,7 @@ drawing.blocks                                   // the block definitions
 let flat = try DWG.read(contentsOf: url, options: .init(expandBlocks: true))
 
 DWG.version(of: data)                            // .ac1032, the release it was saved as
-DWG.readerVersion                                // "0.3.0", the release of SwiftDWG that read it
+DWG.readerVersion                                // "0.4.0", the release of SwiftDWG that read it
 let dxf = try DWG.dxfText(data: data)            // the DXF text the drawing is read from
 
 // What the reader left out is in drawing.skipped and drawing.skippedByLayer, under names that say
