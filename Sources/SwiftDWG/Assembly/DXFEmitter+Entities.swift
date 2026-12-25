@@ -201,6 +201,10 @@ extension DXFEmitter {
         writer.group(72, spline.knots.count)
         writer.group(73, spline.controlPoints.count)
         writer.group(74, spline.fitPoints.count)
+        // Only the fit-point form holds tangents. A tangent that is all zeros is one that was not
+        // set, and is left out.
+        if spline.startTangent != DXF.Point(0, 0, 0) { writer.point(12, spline.startTangent) }
+        if spline.endTangent != DXF.Point(0, 0, 0) { writer.point(13, spline.endTangent) }
         for knot in spline.knots { writer.group(40, knot) }
         for weight in spline.weights { writer.group(41, weight) }
         for point in spline.controlPoints { writer.point(10, point) }

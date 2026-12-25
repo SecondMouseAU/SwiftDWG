@@ -4,7 +4,7 @@ title: Components index
 resource: https://github.com/SecondMouseAU/SwiftDWG
 tags: [index]
 description: Public modules and API surfaces exposed by SwiftDWG.
-timestamp: 2026-12-08
+timestamp: 2026-12-25
 ---
 
 # Components
@@ -108,7 +108,16 @@ timestamp: 2026-12-08
   own terms. A polyline carries the handles of its vertices and its `SEQEND`, for assembly. Compared
   with AutoCAD's DXF in `CurvesTests`, `PolylinesTests` and `SurfacesTests`; polyface and mesh
   polylines are not decoded yet. R14's lightweight polylines keep the handles of the R2000 sample,
-  and are compared with its DXF by handle in `ClassEntityTests`.
+  and are compared with its DXF by handle in `ClassEntityTests`. A spline is one of two forms:
+  control points and knots, or fit points with a tangent for each end (`SplineData.startTangent`,
+  `endTangent`; all zeros when not set). Only the fit-point form holds tangents. The emitter writes
+  them as groups 12 and 13 after the counts, each only when it is not zero
+  (`Tests/SwiftDWGTests/EmittedValuesTests.swift`). AutoCAD's DXF of the samples has no fit-point
+  spline (it writes the R2013 and R2018 one as the control points it works out), so the values are
+  checked through those control points, which are a third of each tangent in from the ends, and
+  the place of the groups and the omission of a zero tangent follow ACadSharp's DXF writer, not an
+  AutoCAD export. The tolerances (groups 42 to 44) and the bits of group 70 above 8 are not
+  written.
 - **DXF writer** (`Internal/DXFWriter.swift`): writes group codes and values as ASCII DXF. A drawing
   read from a DWG is handed to SwiftDXF as DXF text, so that it goes through the same code as one
   that came from a DXF (extrusions, block references, paper space, identities).
@@ -146,7 +155,10 @@ timestamp: 2026-12-08
   entry handles), block records, layers, line types, text styles, dimension styles (every variable
   the file stores), application names, dictionaries, layouts with their plot settings, and the
   `BLOCK` and `ENDBLK` entities. Handles stay numbers; naming them is left to the code that builds
-  the drawing. `Tables*.swift` also holds the colour reader that table entries use.
+  the drawing. `Tables*.swift` also holds the colour reader that table entries use. Of a dimension
+  style's variables the DXF text has five, each only when it is not the default, as AutoCAD writes
+  a `DIMSTYLE` record: the postfix (group 3), the rounding (45), the zero suppression (78), the
+  linear scale (144) and the decimal places (271). The others are decoded and not written.
 - **Oracle tests** (`Tests/SwiftDWGTests/EntityOracleTests.swift`): decoded entities against the ones in
   AutoCAD's own DXF export, by handle.
 - **Table oracle tests** (`Tests/SwiftDWGTests/TableOracleTests.swift`): the same comparison for
@@ -225,4 +237,9 @@ timestamp: 2026-12-08
   `DWG.read` returns for the committed drawing, against AutoCAD's DXF of it.
 - **Colour and extended data** (`Internal/ColorIndex.swift`, `Internal/ExtendedData.swift`): the
   AutoCAD palette, used for the nearest index of a layer's true colour, and the decoder for the
-  extended data an entity carries, which holds a dimension's style overrides.
+  extended data an entity carries, which holds a dimension's style overrides. They are written
+  with the entity's other extended data, as AutoCAD's DXF has them (the `ACAD` application, the
+  name `DSTYLE`, then between braces a `1070` with a variable's group code and its value), so an
+  override of the rounding is a `1070` of 45 and a `1040`. `EmittedValuesTests` compares them
+  with AutoCAD's DXF on R2000 to R2018, and the line type scale of every entity (group 48, which
+  `writeCommon` leaves out when it is 1) with AutoCAD's.
