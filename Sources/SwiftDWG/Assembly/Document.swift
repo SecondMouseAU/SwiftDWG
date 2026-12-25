@@ -31,7 +31,11 @@ struct Document {
     struct Block {
         var handle: UInt64
         var record: BlockHeaderData
-        /// The name the BLOCK entity gives, which is the full name (`*D12`, not `*D`).
+        /// The name the block is written with.
+        ///
+        /// It is the BLOCK entity's when that has one, which in a file AutoCAD wrote is the whole
+        /// name of an anonymous block (`*D12`), and the record's otherwise. Where that leaves
+        /// only `*` and a letter, `numberBareAnonymousBlocks()` adds a number.
         var name: String
         var blockEntity: DecodedEntity?
         var endBlockEntity: DecodedEntity?
@@ -197,6 +201,7 @@ struct Document {
                     endBlockEntity: endBlock, entities: entities))
             blockNames[handle] = name
         }
+        numberBareAnonymousBlocks()
     }
 
     /// The entities of a block, in order.
